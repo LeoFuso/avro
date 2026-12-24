@@ -148,7 +148,7 @@ abstract class CompileAvroWorkAction : WorkAction<CompileAvroWorkAction.Paramete
 
   private fun setCompilerProperties(compiler: SpecificCompiler, customClasses: ClassLoader) {
     compiler.setTemplateDir(parameters.templateDirectory.get())
-    compiler.setStringType(GenericData.StringType.valueOf(parameters.stringType.get()))
+    compiler.setStringType(stringType())
     compiler.setFieldVisibility(fieldVisibility())
     compiler.setCreateOptionalGetters(parameters.createOptionalGetters.get())
     compiler.setGettersReturnOptional(parameters.gettersReturnOptional.get())
@@ -161,6 +161,13 @@ abstract class CompileAvroWorkAction : WorkAction<CompileAvroWorkAction.Paramete
     compiler.setAdditionalVelocityTools(instantiateAdditionalVelocityTools(customClasses))
     compiler.setRecordSpecificClass(parameters.recordSpecificClass.get())
     compiler.setErrorSpecificClass(parameters.errorSpecificClass.get())
+  }
+
+  private fun stringType(): GenericData.StringType {
+    val configured = parameters.stringType.get().trim()
+    val accepted = GenericData.StringType.entries
+    return accepted.firstOrNull { it.name.equals(configured, ignoreCase = true) }
+        ?: throw GradleException("Unknown stringType '$configured'. Use one of: ${accepted.joinToString { it.name }}.")
   }
 
   private fun fieldVisibility(): FieldVisibility {

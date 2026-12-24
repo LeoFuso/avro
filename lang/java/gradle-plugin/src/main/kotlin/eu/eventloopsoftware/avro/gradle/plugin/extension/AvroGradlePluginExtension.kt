@@ -98,7 +98,8 @@ abstract class AvroGradlePluginExtension @Inject constructor(objects: ObjectFact
   val excludedProtocolFiles: SetProperty<String> = objects.setProperty(String::class.java).convention(emptySet())
 
   /**
-   * The Java type to use for Avro strings. May be one of CharSequence, String or Utf8. String by default.
+   * The Java type to use for Avro strings. May be one of CharSequence, String or Utf8. String by default. The text is
+   * case insensitive.
    *
    * @parameter property="stringType"
    */

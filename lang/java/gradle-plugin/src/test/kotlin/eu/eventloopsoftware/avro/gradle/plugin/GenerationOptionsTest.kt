@@ -19,6 +19,7 @@ package eu.eventloopsoftware.avro.gradle.plugin
 
 import java.nio.file.Path
 import kotlin.io.path.*
+import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,7 +57,28 @@ class GenerationOptionsTest {
               option = """stringType = "Utf8"""",
               expected = listOf("public org.apache.avro.util.Utf8 getName()"),
           ),
+          Scenario(
+              option = """stringType = "charsequence"""",
+              expected = listOf("public java.lang.CharSequence getName()"),
+          ),
+          Scenario(
+              option = """stringType = "UTF8"""",
+              expected = listOf("public org.apache.avro.util.Utf8 getName()"),
+          ),
       )
+
+  @Test
+  fun `string type that does not exist fails naming the accepted types`() {
+    // given
+    val projectDir = projectWith("""stringType = "Text"""")
+
+    // when
+    val result = runner(projectDir).buildAndFail()
+
+    // then
+    assertEquals(TaskOutcome.FAILED, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertContains(result.output, "Unknown stringType 'Text'. Use one of: CharSequence, String, Utf8.")
+  }
 
   @TestFactory
   fun `field visibility`(): List<DynamicTest> =
@@ -192,6 +214,14 @@ class GenerationOptionsTest {
       }
 
   private fun generate(scenario: Scenario): String {
+    val projectDir = projectWith(scenario.option)
+    val result = runner(projectDir).build()
+
+    assertEquals(TaskOutcome.SUCCESS, result.task(":avroGenerateJavaClasses")?.outcome)
+    return projectDir.resolve("build/generated-sources-avro").resolve(scenario.generatedFile).readText()
+  }
+
+  private fun projectWith(option: String): Path {
     val projectDir = createTempDirectory(tempDir, "project")
     val sources = projectDir.resolve("src/main/avro").createDirectories()
     SCENARIO.copyToRecursively(sources, overwrite = true, followLinks = false)
@@ -207,20 +237,17 @@ class GenerationOptionsTest {
 
             avro {
             """
-                .trimIndent() + "\n" + scenario.option.trimIndent() + "\n}\n"
+                .trimIndent() + "\n" + option.trimIndent() + "\n}\n"
         )
-
-    val result =
-        GradleRunner.create()
-            .withProjectDir(projectDir.toFile())
-            .withArguments("avroGenerateJavaClasses", "--stacktrace")
-            .withPluginClasspath()
-            .forwardOutput()
-            .build()
-
-    assertEquals(TaskOutcome.SUCCESS, result.task(":avroGenerateJavaClasses")?.outcome)
-    return projectDir.resolve("build/generated-sources-avro").resolve(scenario.generatedFile).readText()
+    return projectDir
   }
+
+  private fun runner(projectDir: Path): GradleRunner =
+      GradleRunner.create()
+          .withProjectDir(projectDir.toFile())
+          .withArguments("avroGenerateJavaClasses", "--stacktrace")
+          .withPluginClasspath()
+          .forwardOutput()
 
   private companion object {
     val SCENARIO: Path = Path.of("src/test/resources/scenarios/options")
