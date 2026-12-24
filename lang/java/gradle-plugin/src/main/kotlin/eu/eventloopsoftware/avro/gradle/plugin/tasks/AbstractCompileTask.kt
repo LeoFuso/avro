@@ -22,6 +22,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Classpath
@@ -70,11 +71,18 @@ abstract class AbstractCompileTask : DefaultTask() {
 
   @get:Inject abstract val workerExecutor: WorkerExecutor
 
+  @get:Inject abstract val fileSystemOperations: FileSystemOperations
+
   /**
    * Generates the Java classes in a worker, isolated from the build's own class loader. Custom conversions, logical
    * type factories and Velocity tools are loaded from [runtimeClassPathFileCollection].
+   *
+   * The output directory is emptied first. Gradle runs this task only when an input changed, and then every class is
+   * generated again, so the class of a removed or renamed schema does not stay behind.
    */
   protected fun compileInWorker(schemaFiles: FileCollection, protocolFiles: FileCollection) {
+    fileSystemOperations.delete { spec -> spec.delete(outputDirectory) }
+
     val workQueue = workerExecutor.classLoaderIsolation()
 
     workQueue.submit(CompileAvroWorkAction::class.java) { parameters ->

@@ -106,7 +106,6 @@ class CustomClassesTest {
 
     // when
     writeProject("")
-    projectDir.resolve("build").deleteRecursively()
     val result = runner("avroGenerateJavaClasses").build()
 
     // then

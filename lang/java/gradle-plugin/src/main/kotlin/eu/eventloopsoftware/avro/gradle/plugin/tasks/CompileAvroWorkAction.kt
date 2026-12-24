@@ -101,8 +101,6 @@ abstract class CompileAvroWorkAction : WorkAction<CompileAvroWorkAction.Paramete
   private fun generate(customClasses: ClassLoader) {
     val schemaFiles = parameters.schemaFiles
     val outputDirectory = parameters.outputDirectory.get().asFile
-    val sourceFileForModificationDetection: File? =
-        schemaFiles.files.filter { file: File -> file.lastModified() > 0 }.maxByOrNull { it.lastModified() }
 
     registerLogicalTypeFactories(customClasses)
 
@@ -112,11 +110,11 @@ abstract class CompileAvroWorkAction : WorkAction<CompileAvroWorkAction.Paramete
         parser.parse(sourceFile)
       }
       val schemas = parser.parsedNamedSchemas
-      compile(sourceFileForModificationDetection, SpecificCompiler(schemas), outputDirectory, customClasses)
+      compile(SpecificCompiler(schemas), outputDirectory, customClasses)
 
       for (sourceFile in parameters.protocolFiles.files) {
         val protocol = Protocol.parse(sourceFile)
-        compile(sourceFile, SpecificCompiler(protocol), outputDirectory, customClasses)
+        compile(SpecificCompiler(protocol), outputDirectory, customClasses)
       }
     } catch (ex: IOException) {
       throw GradleException(
@@ -136,17 +134,16 @@ abstract class CompileAvroWorkAction : WorkAction<CompileAvroWorkAction.Paramete
     }
   }
 
-  private fun compile(
-      sourceFileForModificationDetection: File?,
-      compiler: SpecificCompiler,
-      outputDirectory: File,
-      customClasses: ClassLoader,
-  ) {
+  /**
+   * Writes every class of [compiler] to [outputDirectory]. The compiler gets no source file to compare modification
+   * times with, so it never skips a class: Gradle alone decides when the classes are generated.
+   */
+  private fun compile(compiler: SpecificCompiler, outputDirectory: File, customClasses: ClassLoader) {
     setCompilerProperties(compiler, customClasses)
     for (customConversion in parameters.customConversions.get()) {
       compiler.addCustomConversion(customClasses.load(customConversion, "custom conversion"))
     }
-    compiler.compileToDestination(sourceFileForModificationDetection, outputDirectory)
+    compiler.compileToDestination(null, outputDirectory)
   }
 
   private fun setCompilerProperties(compiler: SpecificCompiler, customClasses: ClassLoader) {
