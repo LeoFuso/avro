@@ -158,7 +158,9 @@ abstract class AvroGradlePlugin : Plugin<Project> {
         }
     )
     extension.sourceZipFiles.get().forEach { zipPath ->
-      compileSchemaTask.schemaFiles.from(project.zipTree(zipPath).matching { it.include(includesAvsc) })
+      compileSchemaTask.schemaFiles.from(
+          project.zipTree(zipPath).matching { it.include(includesAvsc).exclude(excludesAvsc) }
+      )
     }
   }
 
@@ -177,7 +179,9 @@ abstract class AvroGradlePlugin : Plugin<Project> {
         }
     )
     extension.sourceZipFiles.get().forEach { zipPath ->
-      compileSchemaTask.protocolFiles.from(project.zipTree(zipPath).matching { it.include(includesProtocol) })
+      compileSchemaTask.protocolFiles.from(
+          project.zipTree(zipPath).matching { it.include(includesProtocol).exclude(excludesProtocol) }
+      )
     }
   }
 
